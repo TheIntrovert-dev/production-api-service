@@ -4,10 +4,10 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from app import models  # noqa: F401
 from app.database.base import Base
 from app.database.session import get_db
 from app.main import app
-from app import models  # noqa: F401
 
 
 @pytest.fixture()

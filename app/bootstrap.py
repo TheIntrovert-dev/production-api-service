@@ -1,6 +1,6 @@
+from app import models  # noqa: F401 - registers model metadata
 from app.database.base import Base
 from app.database.session import engine
-from app import models  # noqa: F401 - registers model metadata
 
 
 def create_tables() -> None:

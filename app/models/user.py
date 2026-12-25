@@ -1,7 +1,8 @@
-from datetime import datetime, timezone
+import enum
+from datetime import UTC, datetime
+
 from sqlalchemy import Boolean, DateTime, Enum, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-import enum
 
 from app.database.base import Base
 
@@ -22,7 +23,7 @@ class User(Base):
     role: Mapped[UserRole] = mapped_column(Enum(UserRole), default=UserRole.user)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
     )
 
     projects: Mapped[list["Project"]] = relationship(
