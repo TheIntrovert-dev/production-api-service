@@ -1,3 +1,6 @@
+from app.models.user import User, UserRole
+
+
 def create_user_and_token(client, email):
     client.post("/api/v1/auth/register", json={
         "email": email,
@@ -49,3 +52,46 @@ def test_user_cannot_read_another_users_project(client):
         headers={"Authorization": f"Bearer {other_token}"},
     )
     assert response.status_code == 404
+
+
+def test_manager_can_read_but_not_delete_others_project(client, db_session):
+    owner_token = create_user_and_token(client, "owner@example.com")
+    manager_token = create_user_and_token(client, "manager@example.com")
+
+    manager = db_session.query(User).filter_by(email="manager@example.com").one()
+    manager.role = UserRole.manager
+    db_session.commit()
+
+    created = client.post(
+        "/api/v1/projects",
+        headers={"Authorization": f"Bearer {owner_token}"},
+        json={"name": "Team project"},
+    )
+    project_id = created.json()["id"]
+    manager_headers = {"Authorization": f"Bearer {manager_token}"}
+
+    assert client.get(f"/api/v1/projects/{project_id}", headers=manager_headers).status_code == 200
+    assert (
+        client.delete(f"/api/v1/projects/{project_id}", headers=manager_headers).status_code == 404
+    )
+
+
+def test_owner_and_admin_can_delete_project(client, db_session):
+    owner_token = create_user_and_token(client, "owner2@example.com")
+    admin_token = create_user_and_token(client, "admin@example.com")
+
+    admin = db_session.query(User).filter_by(email="admin@example.com").one()
+    admin.role = UserRole.admin
+    db_session.commit()
+
+    owner_headers = {"Authorization": f"Bearer {owner_token}"}
+    admin_headers = {"Authorization": f"Bearer {admin_token}"}
+
+    first = client.post("/api/v1/projects", headers=owner_headers, json={"name": "First"})
+    second = client.post("/api/v1/projects", headers=owner_headers, json={"name": "Second"})
+
+    first_id = first.json()["id"]
+    second_id = second.json()["id"]
+
+    assert client.delete(f"/api/v1/projects/{first_id}", headers=owner_headers).status_code == 204
+    assert client.delete(f"/api/v1/projects/{second_id}", headers=admin_headers).status_code == 204

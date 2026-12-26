@@ -58,11 +58,13 @@ Open:
 - ReDoc: http://127.0.0.1:8000/redoc
 - Health: http://127.0.0.1:8000/health
 
+For full endpoint contracts, roles, and schemas, see [docs/api.md](docs/api.md).
+
 ## Run tests
 
 ```powershell
-pytest -q
-ruff check app tests
+pytest -v
+ruff check app tests migrations
 ```
 
 ## First API workflow
