@@ -1,5 +1,18 @@
 # Architecture
 
+```mermaid
+flowchart LR
+    Client["HTTP Client"] --> MW["CORS & Security Headers Middleware"]
+    MW --> Health["/health"]
+    MW --> Router["API Router (/api/v1)"]
+    Router --> Deps["Auth & RBAC Dependencies (deps.py)"]
+    Deps --> Endpoints["Endpoints (auth, users, projects)"]
+    Endpoints --> Schemas["Pydantic v2 Schemas"]
+    Endpoints --> ORM["SQLAlchemy 2.x Models"]
+    ORM --> Session["Session Lifecycle (session.py)"]
+    Session --> DB[("SQLite (local) / PostgreSQL (deployment)")]
+```
+
 ## Request Flow
 
 1. Client sends an HTTP request to `/health` or a versioned route under `/api/v1`.

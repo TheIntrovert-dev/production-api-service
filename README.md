@@ -219,6 +219,60 @@ curl http://127.0.0.1:8000/api/v1/users/me \
   -H "Authorization: Bearer <REDACTED_JWT_TOKEN>"
 ```
 
+Create a project:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/projects \
+  -H "Authorization: Bearer <REDACTED_JWT_TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Portfolio API","description":"A backend engineering project"}'
+```
+
+List projects:
+
+```bash
+curl "http://127.0.0.1:8000/api/v1/projects?skip=0&limit=20" \
+  -H "Authorization: Bearer <REDACTED_JWT_TOKEN>"
+```
+
+### API Endpoint Summary
+
+| Method | Path | Auth | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/health` | Public | Service health check |
+| `POST` | `/api/v1/auth/register` | Public | Register a new `user` account |
+| `POST` | `/api/v1/auth/login` | Public | Authenticate and receive JWT |
+| `GET` | `/api/v1/users/me` | Bearer | Read current user profile |
+| `PATCH` | `/api/v1/users/me` | Bearer | Update current user `full_name` |
+| `GET` | `/api/v1/users` | `admin` / `manager` | List users (paginated) |
+| `PATCH` | `/api/v1/users/{user_id}/deactivate` | `admin` | Deactivate a user account |
+| `POST` | `/api/v1/projects` | Bearer | Create a project |
+| `GET` | `/api/v1/projects` | Bearer | List visible projects (paginated) |
+| `GET` | `/api/v1/projects/{project_id}` | Bearer | Read project (`404` if unauthorized user) |
+| `DELETE` | `/api/v1/projects/{project_id}` | Owner / `admin` | Delete project (`404` if unauthorized) |
+
+### Error Response Examples
+
+`401 Unauthorized`:
+```json
+{"detail": "Could not validate credentials"}
+```
+
+`403 Forbidden`:
+```json
+{"detail": "Insufficient permissions"}
+```
+
+`404 Not Found`:
+```json
+{"detail": "Project not found"}
+```
+
+`409 Conflict`:
+```json
+{"detail": "An account with this email already exists"}
+```
+
 ## Testing & Code Quality
 
 Run the exact same checks enforced by GitHub Actions:
