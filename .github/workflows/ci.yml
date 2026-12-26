@@ -30,4 +30,4 @@ jobs:
       - name: Run Ruff lint checks
         run: ruff check app tests migrations
       - name: Run tests
-        run: pytest -v
+        run: python -m pytest -v
