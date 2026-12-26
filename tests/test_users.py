@@ -83,3 +83,30 @@ def test_deactivate_user_requires_admin_and_blocks_login(client, db_session):
         json={"email": "target@example.com", "password": "A-Strong-Password-123"},
     )
     assert login.status_code == 403
+
+
+def test_update_current_user_rejects_null_full_name(client):
+    _, token = register_and_login(client, "nonull@example.com", "Valid Name")
+    response = client.patch(
+        "/api/v1/users/me",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"full_name": None},
+    )
+    assert response.status_code == 422
+
+
+def test_deactivate_missing_user_returns_404(client, db_session):
+    _, admin_token = register_and_login(client, "admin404@example.com")
+    admin = db_session.query(User).filter_by(email="admin404@example.com").one()
+    admin.role = UserRole.admin
+    db_session.commit()
+
+    response = client.patch(
+        "/api/v1/users/999999/deactivate",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert response.status_code == 404
+
+
+def test_users_me_requires_authentication(client):
+    assert client.get("/api/v1/users/me").status_code == 401

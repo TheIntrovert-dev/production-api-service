@@ -2,15 +2,21 @@ from app.models.user import User, UserRole
 
 
 def create_user_and_token(client, email):
-    client.post("/api/v1/auth/register", json={
-        "email": email,
-        "full_name": "Test User",
-        "password": "A-Strong-Password-123",
-    })
-    response = client.post("/api/v1/auth/login", json={
-        "email": email,
-        "password": "A-Strong-Password-123",
-    })
+    client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": email,
+            "full_name": "Test User",
+            "password": "A-Strong-Password-123",
+        },
+    )
+    response = client.post(
+        "/api/v1/auth/login",
+        json={
+            "email": email,
+            "password": "A-Strong-Password-123",
+        },
+    )
     return response.json()["access_token"]
 
 
@@ -18,10 +24,14 @@ def test_user_can_create_and_list_own_projects(client):
     token = create_user_and_token(client, "owner@example.com")
     headers = {"Authorization": f"Bearer {token}"}
 
-    created = client.post("/api/v1/projects", headers=headers, json={
-        "name": "Portfolio API",
-        "description": "A backend engineering project",
-    })
+    created = client.post(
+        "/api/v1/projects",
+        headers=headers,
+        json={
+            "name": "Portfolio API",
+            "description": "A backend engineering project",
+        },
+    )
     assert created.status_code == 201
     project_id = created.json()["id"]
 
@@ -95,3 +105,22 @@ def test_owner_and_admin_can_delete_project(client, db_session):
 
     assert client.delete(f"/api/v1/projects/{first_id}", headers=owner_headers).status_code == 204
     assert client.delete(f"/api/v1/projects/{second_id}", headers=admin_headers).status_code == 204
+
+
+def test_project_pagination_and_validation(client):
+    token = create_user_and_token(client, "pager@example.com")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    for idx in range(3):
+        res = client.post("/api/v1/projects", headers=headers, json={"name": f"Project {idx}"})
+        assert res.status_code == 201
+
+    page = client.get("/api/v1/projects?skip=1&limit=1", headers=headers)
+    assert page.status_code == 200
+    assert len(page.json()) == 1
+    assert page.json()[0]["name"] == "Project 1"
+
+    assert client.get("/api/v1/projects?limit=101", headers=headers).status_code == 422
+    assert client.get("/api/v1/projects?skip=-1", headers=headers).status_code == 422
+    assert client.get("/api/v1/projects/999999", headers=headers).status_code == 404
+    assert client.post("/api/v1/projects", headers=headers, json={"name": "x"}).status_code == 422

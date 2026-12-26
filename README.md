@@ -1,36 +1,107 @@
 # Production API Service
 
-A backend engineering portfolio project built with **Python, FastAPI, SQLAlchemy, PostgreSQL, JWT authentication and automated tests**.
+[![CI](https://github.com/TheIntrovert-dev/production-api-service/actions/workflows/ci.yml/badge.svg)](https://github.com/TheIntrovert-dev/production-api-service/actions/workflows/ci.yml)
 
-It demonstrates account registration, secure password hashing, token-based authentication, role-aware user administration, project ownership enforcement, database persistence, API documentation and CI.
+A backend REST API built with **Python, FastAPI, SQLAlchemy 2.x, Alembic, and JWT authentication**.
 
-## Features
+Repository: https://github.com/TheIntrovert-dev/production-api-service
 
-- User registration and login
-- Argon2 password hashing
-- JWT bearer authentication
-- Admin, manager and user roles
-- Protected user endpoints
-- Project CRUD with ownership checks
-- Pagination
-- SQLAlchemy 2.x models
-- Alembic migration configuration
-- Pytest API tests
-- GitHub Actions CI
-- Interactive OpenAPI documentation
+## Problem Statement
 
-## Requirements
+Modern backend services need clean separation between transport, validation, authentication, authorization, and persistence. This repository demonstrates a focused, auditable FastAPI service that implements account registration, Argon2 password hashing, JWT bearer authentication, role-based access control (RBAC), resource ownership enforcement, database migrations, automated tests, and CI quality gates.
 
-- Python 3.11+
-- Git
-- PostgreSQL 15+ for a PostgreSQL deployment
+## Key Implemented Features
 
-SQLite is configured as the local default so the project can be started without installing a database server. Set `DATABASE_URL` to a PostgreSQL connection string when you are ready.
+- User registration (`POST /api/v1/auth/register`) with case-insensitive email normalization and `409` duplicate handling (including database `IntegrityError` rollback)
+- Login (`POST /api/v1/auth/login`) returning `HS256` JWT bearer tokens with required `exp` and `sub` claims
+- Argon2 password hashing via `pwdlib[argon2]` (hashes are excluded from API responses)
+- Role-based access control with `admin`, `manager`, and `user` roles (public registration always creates `user`)
+- Profile read/update (`GET /api/v1/users/me`, `PATCH /api/v1/users/me`)
+- Role-restricted user listing (`GET /api/v1/users`) and admin-only deactivation (`PATCH /api/v1/users/{user_id}/deactivate`)
+- Project creation, paginated listing, retrieval, and deletion (`/api/v1/projects`) with owner/admin deletion policy
+- Security response headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and `Cache-Control: no-store` on `/api/` routes)
+- Startup validation rejecting insecure secrets, `DEBUG=true`, or wildcard CORS in `production`
+- SQLAlchemy 2.x ORM with SQLite foreign-key enforcement (`PRAGMA foreign_keys=ON`) and PostgreSQL support
+- Alembic initial migration (`0001_initial`) tested for both `upgrade head` and `downgrade base`
+- Interactive OpenAPI documentation (`/docs`, `/redoc`, `/openapi.json`)
+- GitHub Actions CI running `pip check`, `ruff check .`, `ruff format --check .`, and `python -m pytest -v`
 
-## Quick start (Windows PowerShell)
+## Technology Stack
+
+- **Language**: Python 3.11+ (CI runs Python 3.12)
+- **Web Framework**: FastAPI, Uvicorn
+- **Validation & Settings**: Pydantic v2, pydantic-settings, email-validator
+- **Database & Migrations**: SQLAlchemy 2.x, Alembic, SQLite (local default), PostgreSQL (`psycopg[binary]`)
+- **Security**: `pwdlib[argon2]`, PyJWT (`HS256`)
+- **Quality & Testing**: Pytest, HTTPX, Ruff
+- **CI**: GitHub Actions
+
+## Architecture Overview
+
+```mermaid
+flowchart LR
+    Client["HTTP Client"] --> MW["CORS & Security Headers Middleware"]
+    MW --> Router["FastAPI Routers (/api/v1, /health)"]
+    Router --> Deps["Auth & RBAC Dependencies (JWT, Roles)"]
+    Deps --> Handlers["Endpoint Handlers"]
+    Handlers --> ORM["SQLAlchemy 2.x ORM"]
+    ORM --> DB[("SQLite (local) / PostgreSQL (deployment)")]
+```
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for boundaries, data model, and authorization rules.
+
+## Project Structure
+
+```text
+production-api-service/
+├── .github/workflows/ci.yml      # GitHub Actions CI pipeline
+├── app/
+│   ├── api/
+│   │   ├── deps.py               # JWT auth & role dependencies
+│   │   └── v1/
+│   │       ├── router.py         # /api/v1 router aggregation
+│   │       └── endpoints/        # auth.py, users.py, projects.py
+│   ├── core/
+│   │   ├── config.py             # Pydantic settings & production checks
+│   │   └── security.py           # Argon2 hashing & JWT helpers
+│   ├── database/
+│   │   ├── base.py               # SQLAlchemy DeclarativeBase
+│   │   └── session.py            # Engine, SQLite FK pragma, get_db()
+│   ├── models/                   # User, UserRole, Project
+│   ├── schemas/                  # Pydantic request/response contracts
+│   ├── bootstrap.py              # Local create_tables() helper
+│   └── main.py                   # FastAPI app, middleware, /health
+├── docs/
+│   ├── API_REFERENCE.md          # Complete endpoint & schema reference
+│   ├── ARCHITECTURE.md           # Architecture & authorization model
+│   ├── ENGINEERING_AUDIT.md      # Technical audit findings & statuses
+│   ├── REHABILITATION_REPORT.md  # Final rehabilitation summary
+│   ├── SECURITY.md               # Security controls & remaining work
+│   └── screenshots/README.md     # Manual demonstration capture guide
+├── migrations/
+│   ├── env.py
+│   └── versions/
+│       └── 0001_create_users_and_projects.py
+├── tests/
+│   ├── conftest.py               # Isolated in-memory SQLite fixtures
+│   ├── test_auth.py
+│   ├── test_database.py
+│   ├── test_health.py
+│   ├── test_projects.py
+│   ├── test_security_and_config.py
+│   └── test_users.py
+├── .env.example
+├── alembic.ini
+├── pyproject.toml
+└── requirements.txt
+```
+
+## Installation
+
+### Windows (PowerShell)
 
 ```powershell
-git clone <YOUR-REPOSITORY-URL>
+git clone https://github.com/TheIntrovert-dev/production-api-service.git
 cd production-api-service
 py -m venv .venv
 .venv\Scripts\Activate.ps1
@@ -39,97 +110,155 @@ pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-Edit `.env` and replace `SECRET_KEY` with a long random value before exposing the service beyond local development.
+### Linux / macOS (bash)
 
-Create the local development database tables:
+```bash
+git clone https://github.com/TheIntrovert-dev/production-api-service.git
+cd production-api-service
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+cp .env.example .env
+```
 
-```powershell
+## Environment Variable Configuration
+
+Copy `.env.example` to `.env` and replace `SECRET_KEY` with a strong random secret before running outside local development:
+
+| Variable | Default | Notes |
+| --- | --- | --- |
+| `APP_NAME` | `Production API Service` | API title and `/health` service name |
+| `ENVIRONMENT` | `development` | Set to `production` to enforce strict startup checks |
+| `DEBUG` | `false` | Must be `false` when `ENVIRONMENT=production` |
+| `SECRET_KEY` | `development-only-change-this-secret` | In `production`, must be ≥ 32 chars and not a placeholder |
+| `ACCESS_TOKEN_EXPIRE_MINUTES` | `30` | JWT expiration window in minutes |
+| `DATABASE_URL` | `sqlite:///./app.db` | Use a `postgresql+psycopg://...` URL for PostgreSQL |
+| `CORS_ORIGINS` | `["http://localhost:3000"]` | Accepts JSON list or comma-separated string; `*` blocked in `production` |
+
+Generate a strong secret key:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+## Database Setup and Migrations
+
+Apply the Alembic migrations from a clean database:
+
+```bash
+alembic upgrade head
+```
+
+For quick local development only, you can alternatively call `create_tables()`:
+
+```bash
 python -c "from app.bootstrap import create_tables; create_tables()"
 ```
 
-Run the API:
+Never run destructive migrations (`alembic downgrade`) against production data.
 
-```powershell
+## Starting the Server
+
+```bash
 uvicorn app.main:app --reload
 ```
 
 Open:
-- API docs: http://127.0.0.1:8000/docs
-- ReDoc: http://127.0.0.1:8000/redoc
-- Health: http://127.0.0.1:8000/health
+- Swagger UI: `http://127.0.0.1:8000/docs`
+- ReDoc: `http://127.0.0.1:8000/redoc`
+- OpenAPI JSON: `http://127.0.0.1:8000/openapi.json`
+- Health check: `http://127.0.0.1:8000/health`
 
-For full endpoint contracts, roles, and schemas, see [docs/api.md](docs/api.md).
+## API Documentation & Authentication Examples
 
-## Run tests
+Full endpoint reference: [docs/API_REFERENCE.md](docs/API_REFERENCE.md).
 
-```powershell
-pytest -v
-ruff check app tests migrations
+Register a user:
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/auth/register \
+  -H "Content-Type: application/json" \
+  -d '{"email":"developer@example.com","full_name":"Example Developer","password":"A-Strong-Password-123"}'
 ```
 
-## First API workflow
-
-1. `POST /api/v1/auth/register` — create a user.
-2. `POST /api/v1/auth/login` — receive a bearer token.
-3. Click **Authorize** in Swagger UI and enter the token.
-4. `GET /api/v1/users/me` — retrieve the authenticated profile.
-5. `POST /api/v1/projects` — create a project.
-6. `GET /api/v1/projects` — list projects visible to the current user.
-
-Example registration body:
+Response (`201 Created`):
 
 ```json
 {
+  "id": 1,
   "email": "developer@example.com",
   "full_name": "Example Developer",
-  "password": "A-Strong-Password-123"
+  "role": "user",
+  "is_active": true,
+  "created_at": "2026-12-26T15:00:00Z"
 }
 ```
 
-## Database migrations
+Log in and retrieve a JWT bearer token:
 
-The Alembic environment is configured. For a real deployment, create and review migrations rather than relying on `create_all`.
-
-```powershell
-alembic revision --autogenerate -m "create users and projects"
-alembic upgrade head
+```bash
+curl -X POST http://127.0.0.1:8000/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"developer@example.com","password":"A-Strong-Password-123"}'
 ```
 
-## Important security notes
+Response (`200 OK`):
 
-This is a learning and portfolio foundation, not a security-audited production service. Before production use, add and verify:
-- Secret management and key rotation
-- Refresh-token rotation and revocation
-- Login throttling and account lockout policy
-- Email verification and password reset
-- Explicit admin provisioning (public registration never grants admin)
-- Audit logs for privileged actions
-- Database migration review and backup/restore procedures
-- HTTPS and restrictive CORS configuration
-- More granular manager permissions
-- Security testing and dependency scanning
-
-The first registered user is deliberately assigned the ordinary `user` role. Do not change this to public admin registration.
-
-## Architecture
-
-```text
-HTTP Client
-    |
-    v
-FastAPI routers (/api/v1)
-    |
-    +--> Authentication / authorization dependencies
-    |
-    +--> Endpoint handlers
-              |
-              v
-         SQLAlchemy ORM
-              |
-              v
-       SQLite (local) / PostgreSQL (deployment)
+```json
+{
+  "access_token": "<REDACTED_JWT_TOKEN>",
+  "token_type": "bearer"
+}
 ```
 
-## Project status
+Call a protected endpoint:
 
-Initial implementation scaffold. Run the tests locally and review the security notes before describing this as production-ready.
+```bash
+curl http://127.0.0.1:8000/api/v1/users/me \
+  -H "Authorization: Bearer <REDACTED_JWT_TOKEN>"
+```
+
+## Testing & Code Quality
+
+Run the exact same checks enforced by GitHub Actions:
+
+```bash
+python -m pip check
+python -m ruff check .
+python -m ruff format --check .
+python -m pytest -v
+```
+
+## Security Considerations
+
+See [docs/SECURITY.md](docs/SECURITY.md) for implemented controls and what must be completed before a production deployment.
+
+Key highlights:
+- Passwords hashed with Argon2; hashes are never returned by API schemas.
+- `ENVIRONMENT=production` fails startup with missing, weak, or placeholder `SECRET_KEY`, `DEBUG=true`, or wildcard `CORS_ORIGINS`.
+- Public registration always creates a `user` role.
+- Unauthorized project reads/deletes return `404` to reduce resource enumeration.
+
+## Known Limitations
+
+- No refresh tokens or token revocation list.
+- No built-in rate limiting or brute-force lockout (must be enforced at a reverse proxy/API gateway or added).
+- No email verification or password reset flow.
+- No admin bootstrap/invitation endpoint (admins must be provisioned out of band).
+- No `PATCH /api/v1/projects/{project_id}` update endpoint yet.
+- Self-deactivation by an admin is not currently prevented.
+- `StarletteDeprecationWarning` regarding `httpx` vs `httpx2` is emitted by the installed Starlette version during `TestClient` runs.
+
+## Roadmap
+
+- Add `PATCH /api/v1/projects/{project_id}` with ownership enforcement
+- Add refresh-token rotation and revocation store
+- Add rate limiting for authentication endpoints
+- Add structured request logging with correlation IDs
+- Add explicit CLI command for initial admin provisioning
+- Add PostgreSQL service container job in GitHub Actions
+
+## License
+
+No license file is currently included in this repository. All rights reserved by the repository author until a license is selected and added.
