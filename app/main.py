@@ -36,6 +36,18 @@ async def add_security_headers(request: Request, call_next):
 app.include_router(api_router, prefix="/api/v1")
 
 
+@app.get("/", tags=["Root"])
+def root() -> dict[str, str]:
+    return {
+        "service": settings.app_name,
+        "status": "running",
+        "message": "Production API Service is running.",
+        "documentation": "/docs",
+        "redoc": "/redoc",
+        "health": "/health",
+    }
+
+
 @app.get("/health", tags=["Health"])
 def health_check() -> dict[str, str]:
     return {"status": "ok", "service": settings.app_name}
